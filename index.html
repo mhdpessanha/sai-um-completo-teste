@@ -127,6 +127,7 @@ canvas{display:block;width:100%;aspect-ratio:5/3}
 .note{display:flex;gap:10px;align-items:flex-start}
 .note .paper{flex:1;background:#fff;border:1.5px solid var(--ink);padding:8px 10px;font-style:italic;transform:rotate(-.6deg);box-shadow:2px 2px 0 rgba(42,20,32,.25)}
 .note .paper b{font-style:normal;display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+.note.dirceu .paper{transform:rotate(.5deg);background:#E6F1E0}
 .note.neusa .paper{transform:rotate(.8deg);background:#FFF1B8;font-family:var(--font-display);font-style:normal;font-size:20px}
 .verdict{background:var(--ink);color:var(--kernel);border-color:var(--ink)}
 .verdict h2{font-size:28px;color:var(--butter)}
@@ -179,6 +180,7 @@ body[data-phase="day"] .bench{display:flex;flex:1 1 300px}
 .tk .tg.pre{background:var(--tomato)}
 .tk .tg.ind{background:var(--butter);color:var(--ink)}
 .tk .tg.fis{background:var(--ink)}
+.tk .tg.sem{background:var(--good)}
 .tk.tagged{padding-top:22px}
 .tk.tagged.many .tt,.tk.tagged.huge .tt{white-space:nowrap;text-overflow:ellipsis;max-width:100%}
 .tk .ics .q{font-family:var(--font-display);font-size:30px;line-height:1;color:var(--ink-soft)}
@@ -755,7 +757,8 @@ function mkPerson(G,D,a){
   let m=kid?.85:old?1.3:1,o;
   if(a.who==='dirceu'){
     const u=USUAL[G.usual];Object.assign(p,{skin:'#B97A4B',shirt:'#2E8B57',hair:'#8C8C8C',hat:true,hatC:'#C92F25',kid:false});
-    p.hidden=d>=6;o={o:ord(u.o),t:p.hidden?'O de sempre':'Seu Dirceu',say:d===1?'Guarde bem: '+u.d+'. Todo dia.':p.hidden?'O de sempre.':'O de sempre: '+u.d+'.'};m=1.3;
+    p.hidden=d>=6;p.sayTone='key';p.sayLife=d===1?6.5:4.6;
+    o={o:ord(u.o),t:'Seu Dirceu',say:d===1?'Guarde bem: '+u.d+'. Todo dia.':p.hidden?'O de sempre.':d===5?u.d[0].toUpperCase()+u.d.slice(1)+'. Amanhã eu não repito.':'O de sempre: '+u.d+'.'};m=1.3;
   }else if(a.who==='neusa'){
     const nv=neusaOf(G,d);Object.assign(p,{skin:'#D9A06B',shirt:'#E07A9A',hair:'#9A96A0',hat:false,bun:true,kid:false,sp:72});
     o={o:ord(nv.o),t:'Dona Neusa',say:nv.say};m=1.6;
@@ -785,7 +788,8 @@ function freeSlot(D,i){
 function exit(p){p.st='out';p.tx=Math.random()<.5?-45:W+45;p.ty=rnd(LANE_A,LANE_B)}
 function walkOut(G,D,p,why){
   const i=p.slot;p.slot=-1;exit(p);
-  if(why==='left'){D.stats.left++;if(p.who)D.spec[p.who]='left';say(p,pick(SAY.left),'bad');D.fx.push({k:'snd',id:'bad'});
+  if(why==='left'){D.stats.left++;if(p.who)D.spec[p.who]='left';
+    if(p.who==='dirceu'&&p.hidden)say(p,'Era '+USUAL[G.usual].d+'.','bad',4.2);else say(p,pick(SAY.left),'bad');D.fx.push({k:'snd',id:'bad'});
     if(p.who==='fiscal'){say(p,'Vou anotar a demora.','bad');fine(G,D,10,'Multa por demora no atendimento: R$ 10,00.')}}
   if(i>=0)freeSlot(D,i);
 }
@@ -835,7 +839,10 @@ function deliver(G,D,i){
   let diff=0;for(const k of ING)if(D.tray[k]!==p.order[k]&&!(sf&&(k==='ket'||k==='mos')))diff++;
   const s=D.stats;
   if(diff>=2){
-    p.left-=p.pat*.3;D.streak=0;s.refused++;p.react={k:'no',t:D.t};say(p,pick(SAY.recusa),'bad');D.fx.push({k:'snd',id:'bad'},{k:'flash',slot:i});
+    p.left-=p.pat*.3;D.streak=0;s.refused++;p.react={k:'no',t:D.t};D.fx.push({k:'snd',id:'bad'},{k:'flash',slot:i});
+    /* Segunda chance: errou o de sempre, ele repete o pedido e a comanda abre. O troféu fica para outro dia. */
+    if(p.who==='dirceu'&&p.hidden){p.hidden=false;p.told=true;say(p,'É o de sempre: '+USUAL[G.usual].d+'.','key',5)}
+    else say(p,pick(SAY.recusa),'bad');
     if(p.left<=0)walkOut(G,D,p,'left');
     return {k:'recusa'};
   }
@@ -860,10 +867,11 @@ function deliver(G,D,i){
     return {k:res,pay,tip,more:true};
   }
   const all=res==='ok'&&!p.bad;
-  if(p.who)D.spec[p.who]=all?'ok':'torto';
+  if(p.who)D.spec[p.who]=all?(p.told?'dito':'ok'):'torto';
+  const dz=p.who==='dirceu'&&p.hidden&&res!=='ok';
   if(p.mania&&all){D.man[p.mania]++;if(p.mania==='indeciso'&&!p.changed)D.man.antes=true}
   if(p.who==='fiscal'){if(all)G.rep=clamp(G.rep+.04,0,1);else fine(G,D,15,'Multa: completo fora da norma. R$ 15,00.')}
-  say(p,p.who==='pombo'?'Pru!':p.who==='neusa'?(res==='ok'?'Hm.':'Imagina.'):p.who==='fiscal'?(all?'Carimbado.':'Vou anotar.'):pick(SAY[res]),res==='ok'?'good':'bad',2.2);
+  say(p,p.who==='pombo'?'Pru!':p.who==='neusa'?(res==='ok'?'Hm.':'Imagina.'):p.who==='fiscal'?(all?'Carimbado.':'Vou anotar.'):dz?'Quase. É '+USUAL[G.usual].d+'.':pick(SAY[res]),res==='ok'?'good':'bad',dz?4.2:2.2);
   walkOut(G,D,p,res);
   return {k:res,pay,tip};
 }
@@ -887,7 +895,8 @@ function step(G,D,dt){
   for(const p of D.people){
     if(p.st==='toSlot'){
       if(go(p,SLOT_X[p.slot],SLOT_Y,dt)){p.st='slot';p.face=1;p.left=p.pat;D.stats.arr++;D.fx.push({k:'snd',id:'arrive'});
-        if(p.sayIn)say(p,p.sayIn,'idle',3.6);else if(Math.random()<.3)say(p,pick(SAY.in),'idle',2.4)}
+        if(p.sayIn)say(p,p.sayIn,p.sayTone||'idle',p.sayLife||3.6);else if(Math.random()<.3)say(p,pick(SAY.in),'idle',2.4);
+        if(p.who==='dirceu'&&G.day===1)D.fx.push({k:'toast',text:'Seu Dirceu vem todo dia e pede sempre igual. Vale decorar.',ms:5200})}
     }else if(p.st==='line'){
       const i=D.line.indexOf(p);if(go(p,LINE_X0-i*LINE_DX,LINE_Y+(i%2)*7,dt))p.face=1;
       p.lw+=dt;
@@ -937,7 +946,7 @@ function endDay(G,D){
   const R={day:G.day,wx:D.wx,arr:s.arr,ok:s.ok,torto:s.torto,refused:s.refused,left:s.left,lostLine:s.lostLine,sold:s.sold,revenue:s.revenue,tips:s.tips,tipN:s.tipN,
     spent:G.spent,rush:s.rush,fine:s.fine,profit,waste,trash:s.trash,bestStreak:s.bestStreak,dRep,nap,neusa:ns==='ok'?nv.ok:ns==='torto'?'Torto.':ns==='left'?'Demora.':null,
     ups:UPS.filter(u=>G.up[u.id]===G.day&&G.upSpent>0).map(u=>u.id),upSpent:G.upSpent,
-    lousa:(G.lousa&&G.lousa[G.day])||'',lousaN:s.lousaN,jogo:D.jogo?D.jogo.win:null,
+    lousa:(G.lousa&&G.lousa[G.day])||'',lousaN:s.lousaN,jogo:D.jogo?D.jogo.win:null,dirceu:G.day===5?USUAL[G.usual].d:null,
     final,final2,won:[],cash:G.cash,goal:final2?goal2(G):GOAL};
   G.best.profit=Math.max(G.best.profit||0,profit);G.best.ok=Math.max(G.best.ok||0,s.ok);
   if(final)G.won=G.cash>=GOAL;
@@ -1171,7 +1180,7 @@ function loadLocal(){try{const s=localStorage.getItem(KEY);if(!s)return null;con
 function pipocaTier(){try{const s=localStorage.getItem('popcorn-tycoon-v1');if(!s)return 0;const g=JSON.parse(s);if(!g||typeof g!=='object')return 0;
   return g.war&&g.war.state==='fim'?3:g.kiosk?2:g.free?1:0}catch(e){return 0}}
 function greet(){if(G.phase==='prep'&&G.day>=2&&!G.pipoca){const t=pipocaTier();if(t)Sim.welcome(G,t)}}
-function toast(text){const el=document.createElement('div');el.className='toast';el.textContent=text;$('toasts').appendChild(el);setTimeout(()=>el.remove(),2600)}
+function toast(text,ms){const el=document.createElement('div');el.className='toast';el.textContent=text;$('toasts').appendChild(el);setTimeout(()=>el.remove(),ms||2600)}
 function party(n){if(RM)return;const cols=[TOMATO,BUTTER,KERNEL,TEAL];for(let i=0;i<n;i++)fest.push({x:Math.random()*W,y:-20-Math.random()*220,vx:(Math.random()-.5)*50,vy:70+Math.random()*100,r:Math.random()*6,col:cols[i%4],l:5})}
 
 /* ---------- o cachorro-quente desenhado (bandeja e tela de abertura) ---------- */
@@ -1317,7 +1326,8 @@ function renderReport(){
     ${lost.length?`<p class="hint">Sobrou e não dura até amanhã: ${lost.join(', ')}.</p>`:'<p class="hint">Não sobrou nada que estrague. Compra na medida.</p>'}</section>`;
   h+=`<section class="card"><header><h2>Recados</h2></header>
     <div class="note"><div class="paper"><b>Guardanapo do Juvenal</b>${R.nap}</div></div>
-    ${R.neusa?`<div class="note neusa"><div class="paper"><b>Bilhete da Dona Neusa</b>${R.neusa}</div></div>`:''}</section>`;
+    ${R.neusa?`<div class="note neusa"><div class="paper"><b>Bilhete da Dona Neusa</b>${R.neusa}</div></div>`:''}
+    ${R.dirceu?`<div class="note dirceu"><div class="paper"><b>Recado do Seu Dirceu</b>De amanhã em diante eu só digo “o de sempre”. Para constar: ${R.dirceu}.</div></div>`:''}</section>`;
   if(R.won.length)h+=`<section class="card album"><header><h2>${R.won.length>1?'Troféus novos':'Troféu novo'}</h2></header><ul>${R.won.map(id=>{const t=Sim.TROPHIES.find(x=>x.id===id);return `<li class="ok"><b>${t.name}</b><span>${t.desc}</span></li>`}).join('')}</ul></section>`;
   h+=albumHtml();
   $('panel').innerHTML=h;
@@ -1377,13 +1387,13 @@ function ticketHtml(p,i){
   if(p.st!=='slot')return `<div class="tk empty" id="tk-${i}">chegando…</div>`;
   const m=!p.hidden&&Sim.fits(G,D.tray,p.order),ks=p.hidden?[]:tkIcons(p.order);
   const ics=p.hidden?'<span class="q">?</span>':ks.map(ic).join('');
-  const tg=p.who==='fiscal'?['fis','fiscalização']:p.mania==='pressa'?['pre','com pressa']:p.mania==='dobro'?['dob',p.qty>1?'dois iguais':'falta um']:p.mania==='indeciso'?['ind',p.changed?'mudou de ideia':'indeciso']:null;
+  const tg=p.who==='fiscal'?['fis','fiscalização']:p.who==='dirceu'?['sem','o de sempre']:p.mania==='pressa'?['pre','com pressa']:p.mania==='dobro'?['dob',p.qty>1?'dois iguais':'falta um']:p.mania==='indeciso'?['ind',p.changed?'mudou de ideia':'indeciso']:null;
   return `<button class="tk${m?' match':''}${ks.length>=9?' huge':ks.length>=6?' many':''}${tg?' tagged':''}" id="tk-${i}" data-tap="serve:${i}" aria-label="Entregar para: ${p.title}${tg?' ('+tg[1]+')':''}"><i class="pb"><b id="pt-${i}"></b></i>${tg?`<i class="tg ${tg[0]}">${tg[1]}</i>`:''}<span class="tt">${p.title}</span><span class="ics">${ics}</span><span class="pr num">${p.who==='pombo'?'1 milho':money(Sim.priceOf(p.order,G))}</span></button>`;
 }
 function setTxt(id,v){const el=$(id);if(el&&el.textContent!==String(v))el.textContent=v}
 function benchTick(){
   if(!D)return;
-  const tk=D.slots.map(p=>!p?'-':p.st!=='slot'?'w':p.id+'.'+p.qty+'.'+p.rev+(!p.hidden&&Sim.fits(G,D.tray,p.order)?'m':'')).join('|');
+  const tk=D.slots.map(p=>!p?'-':p.st!=='slot'?'w':p.id+'.'+p.qty+'.'+p.rev+(p.hidden?'h':'')+(!p.hidden&&Sim.fits(G,D.tray,p.order)?'m':'')).join('|');
   if(tk!==sigT){sigT=tk;$('tks').innerHTML=D.slots.map(ticketHtml).join('')}
   D.slots.forEach((p,i)=>{if(p&&p.st==='slot'){const b=$('pt-'+i);if(b){const f=clamp(p.left/p.pat,0,1);b.style.transform=`scaleX(${f.toFixed(3)})`;b.parentNode.parentNode.classList.toggle('low',f<.3)}}});
   const ts=Sim.ING.map(k=>D.tray[k]).join('');
@@ -1702,15 +1712,17 @@ let bubRects=[];
 function bubble(p,dy){
   const b=p.bub;if(!b)return;
   const s=p.kid?.68:1,a=Math.min(1,b.life/.4);
-  c.font='600 19px "Instrument Sans",sans-serif';c.textAlign='center';c.textBaseline='middle';
+  const key=b.tone==='key';
+  c.font=(key?'700':'600')+' 19px "Instrument Sans",sans-serif';c.textAlign='center';c.textBaseline='middle';
   const w=Math.min(W-12,c.measureText(b.text).width+22),x=clamp(p.x,w/2+6,W-w/2-6);
   let y=Math.max(VY+20,p.y-(dy||100)*s);
   for(let n=0;n<4;n++){const hit=bubRects.find(r=>Math.abs(r.x-x)<(r.w+w)/2+4&&Math.abs(r.y-y)<34);if(!hit)break;y=hit.y-36;if(y<VY+20){y=hit.y+36;break}}
   bubRects.push({x,y,w});
-  c.globalAlpha=a;rr(x-w/2,y-16,w,32,11);c.fillStyle=KERNEL;c.fill();c.lineWidth=2;c.strokeStyle=INK;c.stroke();
-  c.beginPath();c.moveTo(p.x-5,y+15);c.lineTo(p.x,y+23);c.lineTo(p.x+5,y+15);c.fillStyle=KERNEL;c.fill();c.stroke();
+  const bg=key?BUTTER:KERNEL;
+  c.globalAlpha=a;rr(x-w/2,y-16,w,32,11);c.fillStyle=bg;c.fill();c.lineWidth=2;c.strokeStyle=INK;c.stroke();
+  c.beginPath();c.moveTo(p.x-5,y+15);c.lineTo(p.x,y+23);c.lineTo(p.x+5,y+15);c.fillStyle=bg;c.fill();c.stroke();
   c.fillRect(p.x-4,y+13,8,3);
-  c.fillStyle=b.tone==='good'?'#23734A':b.tone==='idle'?'#6A5560':'#B3261E';c.fillText(b.text,x,y+1,w-14);c.globalAlpha=1;
+  c.fillStyle=key?INK:b.tone==='good'?'#23734A':b.tone==='idle'?'#6A5560':'#B3261E';c.fillText(b.text,x,y+1,w-14);c.globalAlpha=1;
 }
 function draw(now){
   const live=G.phase==='day'&&D,f=live?.3+.7*Math.min(1,D.t/Sim.DAY):G.phase==='report'?1:.08;
@@ -1756,7 +1768,7 @@ function draw(now){
 function drainFx(){
   if(!D)return;
   for(const e of D.fx){
-    if(e.k==='toast')toast(e.text);
+    if(e.k==='toast')toast(e.text,e.ms);
     else if(e.k==='snd')Snd.play(e.id);
     else if(e.k==='float'){if(floats.length<8)floats.push({x:Sim.SLOT_X[e.slot],y:Sim.SLOT_Y-146,t:e.text,tone:e.tone,l:1})}
     else if(e.k==='jogo'){if(e.win)party(50);juvBub={text:e.win?'Vem gente! Página nove: fôlego.':'Menos gente. Página nove: paciência.',tone:'idle',life:3.2}}
