@@ -186,6 +186,14 @@ body[data-phase="day"] .bench{display:flex;flex:1 1 300px}
 .tk .tg.ind{background:var(--butter);color:var(--ink)}
 .tk .tg.fis{background:var(--ink)}
 .tk .tg.sem{background:var(--good)}
+.tk .tg.cal{background:#BFE3F0;color:var(--ink)}
+.tk .tg.apo{background:var(--warn)}
+.tk .tg.cop{background:var(--ink-soft)}
+/* aposta: o pedaço da barra depois da marca é dourado. Enquanto sobrar dourado, a aposta vale. */
+.tk .pb u{position:absolute;top:0;bottom:0;background:var(--butter);transform-origin:left center}
+.tk .pb s{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--ink)}
+.tk .ics svg.ar{width:46px;height:27px}
+.tk .ics svg.ar.r{transform:scaleX(-1)}
 .tk.tagged{padding-top:22px}
 .tk.tagged.many .tt,.tk.tagged.huge .tt{white-space:nowrap;text-overflow:ellipsis;max-width:100%}
 .tk .ics .q{font-family:var(--font-display);font-size:30px;line-height:1;color:var(--ink-soft)}
@@ -417,6 +425,8 @@ const SHIRT=['#C92F25','#0F6B74','#E5A91B','#3F5BA9','#7A4E9E','#2E8B57','#E07A9
 const HAIR=['#2A1420','#4A2C1A','#7A4A22','#C9A24B','#8C8C8C','#1B1B1B'];
 
 const SAY={
+  calma:['Sem pressa. Vim ver o movimento.','Pode atender os outros. Eu espero.','Sem pressa. Em casa estão lavando a louça.','Demora o quanto quiser. Eu gosto do cheiro.'],
+  aposta:['Duvido que saia antes de eu contar até dez.','Aposto R$ 3 que não fica pronto a tempo.','Duvido. Valendo R$ 3.'],
   in:['Capricha!','É pra já?','Vim pelo cheiro.','Tô com uma fome de sábado.','Meu estômago fez um discurso.','Boa noite. Quer dizer, bom apetite.','Sem pressa. Mentira.'],
   ok:['Agora sim!','No ponto!','Isso é um abraço no pão.','Era isso mesmo.','Volto amanhã.'],
   torto:['Tá… quase.','Não foi bem isso.','Eu pedi outra coisa, mas tudo bem.','Vou fingir que pedi assim.'],
@@ -533,6 +543,17 @@ function label(o){
   if(!all.length)return o.refri?'Só guaraná':'Nada';
   return 'Só '+all.map(sh).join(' e ');
 }
+/* Manias que chegam depois do trailer quitado, uma de cada vez (quinta, segunda, quinta).
+   calma: espera o dobro. aposta: R$ 3 a mais se sair certinho antes da marca na barra. copia: pede igual ao vizinho de balcão. */
+const MANIAS4=['calma','aposta','copia'],BET_F=.45,BET_MIN=6,BET_TIP=3;
+const MANIA_NOTE={
+  calma:'<b>Freguês novo na praça</b>Tem gente vindo ao trailer “só para ver o movimento”. Pede e espera o dobro dos outros, sem reclamar. Dá para deixar por último.',
+  aposta:'<b>Agora tem aposta</b>Corre na praça que ninguém monta um cachorro-quente antes de o freguês contar até dez. Quem aposta deixa R$ 3 a mais se o pedido sair certinho antes da marca na barra dele.',
+  copia:'<b>O mesmo, por favor</b>Uma parte da cidade desistiu de escolher e pede “igual ao do lado”. A comanda aponta para a do vizinho; quando o vizinho vai embora, ela abre.'};
+const MANIA_TIP={
+  calma:'Sem pressa: ele espera o dobro. Pode deixar por último.',
+  aposta:'Aposta: certinho antes da marca na barra, R$ 3 a mais.',
+  copia:'O mesmo: é igual à comanda para onde a seta aponta.'};
 /* Quanto um ingrediente é pedido hoje: a mania do dia (jornal) e o prato do dia (a lousa) puxam para cima, e os dois juntos puxam mais. */
 function wantP(G,d,k,base){const m=!!(G.moda&&G.moda[d]===k),l=!!(G.lousa&&G.lousa[d]===k);return m&&l?.85:m?.7:l?.6:base}
 function mkOrder(G,d){
@@ -673,6 +694,9 @@ const TROPHIES=[
   {id:'selo1',name:'Saiu na Gazeta',desc:'Cumpra um desafio da semana.'},
   {id:'selos',name:'Álbum carimbado',desc:'Junte os oito selos da Gazeta.'},
   {id:'cara',name:'De cara nova',desc:'Deixe o trailer com pintura, letreiro e luzes novos.'},
+  {id:'aposta3',name:'Duvido',desc:'Ganhe três apostas na mesma noite.'},
+  {id:'onda',name:'Vai na onda',desc:'Atenda certinho quem pediu “igual ao do lado” e o vizinho copiado, um logo depois do outro.'},
+  {id:'sempre2',name:'O de sempre, para dois',desc:'Alguém pediu igual ao Seu Dirceu com a comanda dele escondida. Saiu certo.',secret:true},
   {id:'roxo',name:'Camuflagem',desc:'Trailer roxo em noite de carreta roxa. Teve freguês que entrou na fila errada e gostou.',secret:true}
 ];
 
@@ -752,9 +776,9 @@ function undoLooks(G){
 
 /* ---------- jogo salvo ---------- */
 function newGame(){
-  const G={v:5,day:1,cash:START,rep:.3,phase:'prep',free:false,won:null,w2:0,w2pay:null,won2:null,paid2:0,tries2:0,lata:0,ck:null,fiscal:0,pipoca:0,
+  const G={v:6,day:1,cash:START,rep:.3,phase:'prep',free:false,won:null,w2:0,w2pay:null,won2:null,paid2:0,tries2:0,lata:0,ck:null,fiscal:0,pipoca:0,
     w3:0,w3pay:null,won3:null,paid3:0,tries3:0,g3:0,ck3:null,
-    des:null,desN:0,desLast:'',desIntro:0,m7:[],selos:{},look:{cor:'',placa:'',luz:''},own:{},lookSpent:0,lookDay:null,
+    des:null,desN:0,desLast:'',desIntro:0,mn:0,mnDay:0,m7:[],selos:{},look:{cor:'',placa:'',luz:''},own:{},lookSpent:0,lookDay:null,
     stock:{pao:0,sals:0,pure:0,milho:0,batata:0,vina:0,queijo:0,refri:0,cebola:0},ready:0,bought:{},spent:0,up:{},upSpent:0,promo:{},moda:{},lousa:{},jogo:{},g2:0,wx:{},
     usual:Math.floor(Math.random()*USUAL.length),neusa:{},history:[],trophies:{},totalOk:0,best:{},story:{seen:{}},report:null,notes:[]};
   for(let d=1;d<=7;d++)ensureWx(G,d);
@@ -798,8 +822,9 @@ function migrate(G){
   if(G.w3&&!(G.g3>0))G.g3=GOAL3;
   if(G.w2&&G.won2&&G.paid2&&!G.w3&&G.phase==='prep'){beginWeek3(G);prepStart(G)}
   /* Quem já tinha quitado o trailer na versão 3.0 recebe o primeiro desafio na próxima segunda-feira do jogo. */
-  if(G.phase==='prep')rollDesafio(G);
-  G.v=5;
+  G.mn=clamp(Math.floor(+G.mn)||0,0,MANIAS4.length);G.mnDay=+G.mnDay||0;
+  if(G.phase==='prep'){rollDesafio(G);rollMania(G)}
+  G.v=6;
   return G;
 }
 function storyNext(G){
@@ -924,9 +949,15 @@ function prepStart(G){
   if(k>=UNLOCK2.lousa&&G.lousa[G.day]===undefined)G.lousa[G.day]='';
   /* Na semana do trailer o palpite é só no sábado: a quarta já tem novidade demais, e o domingo decide a semana. */
   if(cfg(G.day,G).game&&(k3?k3===6||k3>7:k===UNLOCK2.palpite||k>7)&&G.jogo[G.day]===undefined)G.jogo[G.day]=pick([.3,.5,.5,.7]);
-  rollDesafio(G);
+  rollDesafio(G);rollMania(G);
   if(G.cash<9&&G.stock.sals<6){G.cash+=20;G.notes.push('A Dona Neusa esqueceu R$ 20 em cima do balcão. “Não é empréstimo. É esquecimento.”')}
   storyNext(G);
+}
+/* Mania nova: às segundas e às quintas depois do trailer quitado, nunca na manhã em que a Gazeta apresenta o desafio e a funilaria. */
+function rollMania(G){
+  const dow=(G.day-1)%7;
+  if(!G.paid3||!G.desIntro||G.desIntro===G.day||G.mn>=MANIAS4.length||G.mnDay>=G.day||(dow!==0&&dow!==3))return;
+  G.mnDay=G.day;G.notes.push(MANIA_NOTE[MANIAS4[G.mn++]]);
 }
 function unlocked(G,k){return k in UNLOCK?G.day>=UNLOCK[k]:k in UNLOCK2?wk2(G)>=UNLOCK2[k]:wk3(G)>=UNLOCK3[k]}
 /* A lousa: o ingrediente escrito nela é o prato do dia. Tocar de novo no mesmo apaga. */
@@ -1001,7 +1032,9 @@ function startDay(G){
     /* O boneco de milho fica dançando ao lado da carreta. Na primeira vez em que o cheiro sair depois de a noite engrenar, ele atravessa a praça. */
     mascot:rival>0&&(wk3(G)===6||(wk3(G)>7&&Math.random()<.25))?{st:'wait'}:null,
     arr,ai:0,seq:0,streak:0,rush:null,spec:{},fx:[],closing:false,ended:false,passT:rnd(2,6),truck:G.day===7||wk2(G)===7?{t0:rnd(26,34)}:null,
-    moda:(G.moda&&G.moda[G.day])||'',man:{pressa:0,dobro:0,indeciso:0,encomenda:0,antes:false},
+    moda:(G.moda&&G.moda[G.day])||'',man:{pressa:0,dobro:0,indeciso:0,encomenda:0,antes:false,calma:0,aposta:0,copia:0,apostaW:0,par:false,dirceu2:false},
+    /* No dia em que uma mania chega, ela aparece mais (e pelo menos uma vez), com um aviso na primeira. */
+    novo:G.mnDay===G.day&&G.mn>0?MANIAS4[G.mn-1]:null,novoN:0,prev:null,
     stats:{arr:0,ok:0,torto:0,refused:0,left:0,lostLine:0,sold:0,revenue:0,tips:0,tipN:0,trash:0,rush:0,fine:0,modaOk:0,lousaN:0,bestStreak:0,megaN:0,megaBack:0,megaServed:0,chapaN:0,cash0:G.cash}};
   G.phase='day';
   return D;
@@ -1010,7 +1043,7 @@ function say(p,text,tone,life){p.bub={text,tone:tone||'idle',life:life||2.8}}
 function mkPerson(G,D,a){
   const d=G.day,c=cfg(d,G),left=Math.random()<.72,kid=!a.who&&Math.random()<.1,old=!a.who&&!kid&&Math.random()<.14;
   const p={id:++D.seq,x:left?-30:W+30,y:rnd(LANE_A,LANE_B),sp:rnd(105,135)*(kid?.9:1),st:'in',face:left?1:-1,moving:true,kid,ph:rnd(0,6),
-    skin:pick(SKIN),shirt:pick(SHIRT),hair:old?'#8C8C8C':pick(HAIR),hat:!old&&Math.random()<.22,who:a.who,slot:-1,bub:null,lw:0,dog:false,hidden:false,mania:null,qty:1,rev:0,changed:false};
+    skin:pick(SKIN),shirt:pick(SHIRT),hair:old?'#8C8C8C':pick(HAIR),hat:!old&&Math.random()<.22,who:a.who,slot:-1,bub:null,lw:0,dog:false,hidden:false,mania:null,qty:1,rev:0,changed:false,ref:0,src:0,lost:false};
   let m=kid?.85:old?1.3:1,o;
   if(a.who==='dirceu'){
     const u=USUAL[G.usual];Object.assign(p,{skin:'#B97A4B',shirt:'#2E8B57',hair:'#8C8C8C',hat:true,hatC:'#C92F25',kid:false});
@@ -1039,10 +1072,33 @@ function mkPerson(G,D,a){
       if(r<.1){p.mania='pressa';m*=.55;o.say=pick(['Rápido, que o ônibus já virou a esquina.','Parei em fila dupla. Pago a mais.','Tenho dois minutos. Já foi um.'])}
       else if(r<.18){p.mania='dobro';p.qty=2;o.say=pick(['Dois iguais. Um é para mim. O outro também.','Dois iguais. O segundo é para o caminho.'])}
       else if(r<.26){p.mania='indeciso';p.chg=rnd(.45,.6);o.say=pick(['Deixa eu ver… por enquanto é isso.','É isso. Acho. Não sei.'])}
+      else{
+        const has=k=>G.mn>MANIAS4.indexOf(k),f=k=>D.novo===k?2:1,a=.26+.05*f('calma');
+        if(has('calma')&&r<a){p.mania='calma';m*=2;o.say=pick(SAY.calma)}
+        else if(has('aposta')&&r<a+.05*f('aposta')){p.mania='aposta';o.say=pick(SAY.aposta)}
+      }
     }
   }
   p.order=o.o;p.title=o.t;p.sayIn=o.say||null;p.pat=c.pat*rnd(.88,1.12)*m*(G.up.banco?1.25:1);p.left=p.pat;
+  if(p.mania==='aposta')p.betF=clamp(Math.max(BET_MIN,p.pat*BET_F)/p.pat,.2,.75);
   return p;
+}
+/* "Igual ao do lado": quem chega ao balcão sem mania pode copiar o vizinho de comanda. Enquanto o vizinho está ali, a comanda só aponta para a dele. */
+function mkCopy(G,D,p){
+  if(G.mn<3||p.who||p.mania||p.slot<0)return false;
+  const c=[p.slot-1,p.slot+1].map(i=>D.slots[i]).filter(q=>q&&q.st==='slot'&&q.mania!=='copia'&&q.mania!=='encomenda'&&(!q.who||q.who==='dirceu'));
+  if(!c.length)return false;
+  const q=c.find(x=>x.who==='dirceu'&&x.hidden)||pick(c),force=D.novo==='copia'&&!D.novoN;
+  if(!force&&Math.random()>=(q.who==='dirceu'&&q.hidden?.5:D.novo==='copia'?.25:.1))return false;
+  Object.assign(p,{mania:'copia',ref:q.id,src:q.id,side:q.slot<p.slot?-1:1,order:Object.assign({},q.order),title:'Igual ao do lado',hidden:!!q.hidden,
+    sayIn:q.who==='dirceu'?'O de sempre. O dele.':pick(['Quero igual ao do lado.','O mesmo aí do vizinho. Confio.','Igual ao do lado. Escolher cansa.','Vou na onda: o mesmo.'])});
+  return true;
+}
+/* Na noite em que uma mania chega, o primeiro freguês comum que encostar no balcão já vem com ela. */
+function mkNovo(G,D,p){
+  if(!D.novo||D.novoN||p.who||p.mania||p.kid)return;
+  if(D.novo==='calma'){p.mania='calma';p.pat*=2;p.left=p.pat;p.sayIn=pick(SAY.calma)}
+  else if(D.novo==='aposta'){p.mania='aposta';p.betF=clamp(Math.max(BET_MIN,p.pat*BET_F)/p.pat,.2,.75);p.sayIn=pick(SAY.aposta)}
 }
 function freeSlot(D,i){
   D.slots[i]=null;
@@ -1145,6 +1201,7 @@ function deliver(G,D,i){
     pay=price;res='ok';s.ok++;D.streak++;s.bestStreak=Math.max(s.bestStreak,D.streak);
     if(p.left/p.pat>=TIP_AT){tip=tipFast(G);s.tipN++}
     if(p.mania==='pressa')tip+=3;
+    if(p.mania==='aposta'&&!p.lost){tip+=BET_TIP;p.won=true;D.man.apostaW++}
     if(D.streak%5===0){tip+=G.up.som?4:2;D.fx.push({k:'toast',text:'Embalo de '+D.streak+' certos! Gorjeta extra.'})}
     if(D.moda&&p.order[D.moda])s.modaOk++;
     if(G.lousa&&G.lousa[G.day]&&p.order[G.lousa[G.day]])s.lousaN++;
@@ -1163,11 +1220,14 @@ function deliver(G,D,i){
     return {k:res,pay,tip,more:true};
   }
   const all=res==='ok'&&!p.bad;
+  /* Par copiado: quem copiou e o vizinho, certinhos e em seguida. */
+  if(all){if(D.prev&&((p.src&&D.prev.id===p.src)||D.prev.src===p.id))D.man.par=true;D.prev={id:p.id,src:p.src}}else D.prev=null;
+  if(all&&p.mania==='copia'&&p.ref&&p.hidden)D.man.dirceu2=true;
   if(p.who)D.spec[p.who]=all?(p.told?'dito':'ok'):'torto';
   const dz=p.who==='dirceu'&&p.hidden&&res!=='ok';
   if(p.mania&&all){D.man[p.mania]++;if(p.mania==='indeciso'&&!p.changed)D.man.antes=true}
   if(p.who==='fiscal'){if(all)G.rep=clamp(G.rep+.04,0,1);else fine(G,D,15,'Multa: completo fora da norma. R$ 15,00.')}
-  say(p,p.who==='pombo'?'Pru!':p.who==='neusa'?(res==='ok'?'Hm.':'Imagina.'):p.who==='fiscal'?(all?'Carimbado.':'Vou anotar.'):p.who==='regina'?(all?'Hm.':'Previsível.'):p.who==='mascote'?(all?'Tem cheiro. Não conta para ninguém.':'Até o nosso é mais certo.'):dz?'Quase. É '+USUAL[G.usual].d+'.':pick(SAY[res]),res==='ok'?'good':'bad',dz?4.2:2.2);
+  say(p,p.who==='pombo'?'Pru!':p.who==='neusa'?(res==='ok'?'Hm.':'Imagina.'):p.who==='fiscal'?(all?'Carimbado.':'Vou anotar.'):p.who==='regina'?(all?'Hm.':'Previsível.'):p.who==='mascote'?(all?'Tem cheiro. Não conta para ninguém.':'Até o nosso é mais certo.'):dz?'Quase. É '+USUAL[G.usual].d+'.':p.won?pick(['Perdi. Aposta é aposta.','Toma os R$ 3. Não espalha.','Rápido assim não vale. Vale, sim.']):pick(SAY[res]),res==='ok'?'good':'bad',dz?4.2:2.2);
   walkOut(G,D,p,res);
   return {k:res,pay,tip};
 }
@@ -1196,6 +1256,8 @@ function step(G,D,dt){
   for(const p of D.people){
     if(p.st==='toSlot'){
       if(go(p,D.sx[p.slot],SLOT_Y,dt)){p.st='slot';p.face=1;p.left=p.pat;D.stats.arr++;D.fx.push({k:'snd',id:'arrive'});
+        mkCopy(G,D,p);mkNovo(G,D,p);
+        if(D.novo&&p.mania===D.novo&&!D.novoN++)D.fx.push({k:'toast',text:MANIA_TIP[D.novo],ms:5200});
         if(p.sayIn)say(p,p.sayIn,p.sayTone||'idle',p.sayLife||3.6);else if(Math.random()<.3)say(p,pick(SAY.in),'idle',2.4);
         if(p.who==='dirceu'&&G.day===1)D.fx.push({k:'toast',text:'Seu Dirceu vem todo dia e pede sempre igual. Vale decorar.',ms:5200})}
     }else if(p.st==='line'){
@@ -1209,6 +1271,15 @@ function step(G,D,dt){
         p.changed=true;p.order=o.o;p.title=o.t;p.rev++;p.left=Math.min(p.pat,p.left+p.pat*.3);
         say(p,pick(['Pensando bem…','Mudei de ideia.','Não, espera.']),'idle',2.6);D.fx.push({k:'snd',id:'change'},{k:'flash',slot:p.slot});
       }
+      /* Aposta: passou da marca, ele paga o normal. */
+      if(p.mania==='aposta'&&!p.lost&&p.left<=p.pat*(1-p.betF)){p.lost=true;p.rev++;say(p,pick(['Eu sabia.','Ganhei. Não conta para ninguém.','Contei até dez. Duas vezes.']),'idle',2.4)}
+      /* Igual ao do lado: acompanha o vizinho enquanto ele estiver no balcão (até se ele mudar de ideia) e abre a comanda quando ele sai. */
+      if(p.ref){const q=D.slots.find(x=>x&&x.id===p.ref&&x.st==='slot');
+        if(!q){p.ref=0;p.hidden=false;p.title=label(p.order);p.rev++}
+        else{
+          if(!same(q.order,p.order)){p.order=Object.assign({},q.order);p.rev++;say(p,'Então eu também.','idle',2.4)}
+          if(p.hidden&&!q.hidden){p.hidden=false;p.rev++}
+        }}
       if(p.left<=0)walkOut(G,D,p,'left');
     }else if(p.st==='toMega'){
       if(go(p,p.tx,p.ty,dt)){p.st='mq';p.mt=D.t;p.face=-1;D.mq.push(p)}
@@ -1284,7 +1355,7 @@ function endDay(G,D){
     oficina:nUp>=1,tudo:nUp>=UP2.length,tudo3:UP3.every(u=>G.up[u.id]),
     selo1:G.desN>=1,selos:DESAFIOS.every(x=>G.selos[x.id]),cara:!!(G.look.cor&&G.look.placa&&G.look.luz),roxo:G.look.cor==='roxo'&&D.rival>0&&s.ok>=1,
     quitado:final3&&G.won3,folga3:final3&&G.cash>=(G.g3||GOAL3)+200,cheiro:s.megaBack>=8,praca:!!mega&&mega.n>=6&&mega.them===0,viagem:D.spec.encomenda==='ok',hm:D.spec.regina==='ok',milho:D.spec.mascote==='ok',manias:D.man.pressa>0&&D.man.dobro>0&&D.man.indeciso>0,moda:s.modaOk>=10,trinta:s.ok>=30,
-    trailer:final2&&G.won2,folga2:final2&&G.cash>=(G.g2||GOAL2)+150,giz:s.lousaN>=15,torcida:!!(D.jogo&&D.jogo.win)&&bad===0,carimbo:D.spec.fiscal==='ok',antes:D.man.antes};
+    trailer:final2&&G.won2,folga2:final2&&G.cash>=(G.g2||GOAL2)+150,giz:s.lousaN>=15,torcida:!!(D.jogo&&D.jogo.win)&&bad===0,carimbo:D.spec.fiscal==='ok',antes:D.man.antes,aposta3:D.man.apostaW>=3,onda:D.man.par,sempre2:D.man.dirceu2};
   for(const t of TROPHIES)if(C[t.id])award(G,R.won,t.id);
   G.history.push({day:G.day,profit,ok:s.ok,left:bad,cash:G.cash});if(G.history.length>60)G.history.shift();
   G.report=R;G.phase='report';
@@ -1304,7 +1375,7 @@ function nextDay(G){
   if(lata>0)G.notes.push('O Juvenal abriu a lata da página quatro e devolveu '+brl(lata)+'. Estava tudo lá, mais um botão que ninguém sabe de quem é.');
 }
 
-return {DESAFIOS,LOOKS,alvo,metrics,weekOf,desOf,desInfo,desNow,lookOpen,lookHas,setLook,undoLooks,W,H,DAY,CLOSE,POT,HEAT,GOAL,GOAL2,GOAL2_MIN,GOAL2_STEP,GOAL3,GOAL3_MIN,GOAL3_STEP,W3_CAP,MEGA_X,MEGA_Y,MEGA_WAIT,SLOT_X3,UNLOCK3,PLAN3,NEUSA3,EXTRA,START,READY_MAX,SLOT_X,SLOT_Y,DAYS,ING,BASE,TOPS,NAME,LOW,PRICE,MAXQ,UNLOCK,UNLOCK2,PACKS,UPS,WX,ODD,USUAL,NEUSA,NEUSA2,STORY,PLAN,PLAN2,TROPHIES,FULL,
+return {MANIAS4,BET_TIP,rollMania,mkCopy,DESAFIOS,LOOKS,alvo,metrics,weekOf,desOf,desInfo,desNow,lookOpen,lookHas,setLook,undoLooks,W,H,DAY,CLOSE,POT,HEAT,GOAL,GOAL2,GOAL2_MIN,GOAL2_STEP,GOAL3,GOAL3_MIN,GOAL3_STEP,W3_CAP,MEGA_X,MEGA_Y,MEGA_WAIT,SLOT_X3,UNLOCK3,PLAN3,NEUSA3,EXTRA,START,READY_MAX,SLOT_X,SLOT_Y,DAYS,ING,BASE,TOPS,NAME,LOW,PRICE,MAXQ,UNLOCK,UNLOCK2,PACKS,UPS,WX,ODD,USUAL,NEUSA,NEUSA2,STORY,PLAN,PLAN2,TROPHIES,FULL,
   rnd,clamp,pick,brl,empty,ord,cfg,wk2,wk3,trailer,rivalRate,goal3,retryWeek3,lineMax,slotX,chapa,smellWhy,smellMax,expected,expectedRange,lousaOpts,setLousa,FT,priceOf,sauceFree,fits,count,same,label,mkOrder,newGame,migrate,storyToday,storyText,storyTitle,planToday,neusaOf,prepStart,unlocked,packPrice,buy,unbuy,need,suggest,buySuggested,
   goal2,potCap,heatT,readyMax,tipFast,upOpen,buyUp,sellUp,retryWeek2,welcome,
   maxReady,setReady,canOpen,startDay,add,trash,useReady,heat,rush,rushNeed,rushCost,deliver,step,clock,endDay,nextDay};
@@ -1792,19 +1863,21 @@ function tkIcons(o){
 function ticketHtml(p,i){
   if(!p)return `<div class="tk empty" id="tk-${i}"></div>`;
   if(p.st!=='slot')return `<div class="tk empty" id="tk-${i}">chegando…</div>`;
-  const m=!p.hidden&&Sim.fits(G,D.tray,p.order),ks=p.hidden?[]:tkIcons(p.order);
-  const ics=p.hidden?'<span class="q">?</span>':ks.map(icx).join(''),pl=p.title.indexOf(' + '),head=pl<0?'':p.title.slice(0,pl);
+  const m=!p.hidden&&Sim.fits(G,D.tray,p.order),ks=p.hidden||p.ref?[]:tkIcons(p.order),bet=p.mania==='aposta'&&!p.lost;
+  /* Igual ao do lado: enquanto o vizinho está no balcão, a comanda é só uma seta para a dele. */
+  const ics=p.ref?`<svg class="ar${p.side>0?' r':''}" viewBox="0 0 52 30" aria-hidden="true"><path d="M19 4 6 15l13 11M7 15h39" fill="none" stroke="#2A1420" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`:p.hidden?'<span class="q">?</span>':ks.map(icx).join(''),pl=p.title.indexOf(' + '),head=pl<0?'':p.title.slice(0,pl);
   /* "Completo +" fica sempre na primeira linha, e os extras embaixo. */
   const tt=pl<0?p.title:head+' +<br>'+p.title.slice(pl+3);
-  const tg=p.who==='fiscal'?['fis','fiscalização']:p.who==='dirceu'?['sem','o de sempre']:p.mania==='pressa'?['pre','com pressa']:p.mania==='dobro'?['dob',p.qty>1?'dois iguais':'falta um']:p.mania==='indeciso'?['ind',p.changed?'mudou de ideia':'indeciso']:p.mania==='encomenda'?['enc','encomenda × '+p.qty]:null;
-  return `<button class="tk${m?' match':''}${ks.length>=9?' huge':ks.length>=6?' many':''}${tg?' tagged':''}${pl<0?'':' plus'}" id="tk-${i}" data-tap="serve:${i}" aria-label="Entregar para: ${p.title}${tg?' ('+tg[1]+')':''}"><i class="pb"><b id="pt-${i}"></b></i>${tg?`<i class="tg ${tg[0]}">${tg[1]}</i>`:''}<span class="tt">${tt}</span><span class="ics">${ics}</span><span class="pr num">${p.who==='pombo'?'1 milho':money(Sim.priceOf(p.order,G))}</span></button>`;
+  const tg=p.who==='fiscal'?['fis','fiscalização']:p.who==='dirceu'?['sem','o de sempre']:p.mania==='pressa'?['pre','com pressa']:p.mania==='dobro'?['dob',p.qty>1?'dois iguais':'falta um']:p.mania==='indeciso'?['ind',p.changed?'mudou de ideia':'indeciso']:p.mania==='encomenda'?['enc','encomenda × '+p.qty]:p.mania==='calma'?['cal','sem pressa']:bet?['apo','aposta +R$ '+Sim.BET_TIP]:p.mania==='copia'?['cop','o mesmo']:null;
+  return `<button class="tk${m?' match':''}${ks.length>=9?' huge':ks.length>=6?' many':''}${tg?' tagged':''}${pl<0?'':' plus'}${bet?' bet':''}" id="tk-${i}" data-tap="serve:${i}" aria-label="Entregar para: ${p.title}${p.ref?(p.side>0?', a comanda da direita':', a comanda da esquerda'):''}${tg?' ('+tg[1]+')':''}"><i class="pb"><b id="pt-${i}"></b>${bet?`<u id="bz-${i}" style="left:${((1-p.betF)*100).toFixed(1)}%;width:${(p.betF*100).toFixed(1)}%"></u><s style="left:${((1-p.betF)*100).toFixed(1)}%"></s>`:''}</i>${tg?`<i class="tg ${tg[0]}">${tg[1]}</i>`:''}<span class="tt">${tt}</span><span class="ics">${ics}</span><span class="pr num">${p.who==='pombo'?'1 milho':money(Sim.priceOf(p.order,G))}</span></button>`;
 }
 function setTxt(id,v){const el=$(id);if(el&&el.textContent!==String(v))el.textContent=v}
 function benchTick(){
   if(!D)return;
   const tk=D.slots.map(p=>!p?'-':p.st!=='slot'?'w':p.id+'.'+p.qty+'.'+p.rev+(p.hidden?'h':'')+(!p.hidden&&Sim.fits(G,D.tray,p.order)?'m':'')).join('|');
   if(tk!==sigT){sigT=tk;$('tks').innerHTML=D.slots.map(ticketHtml).join('')}
-  D.slots.forEach((p,i)=>{if(p&&p.st==='slot'){const b=$('pt-'+i);if(b){const f=clamp(p.left/p.pat,0,1);b.style.transform=`scaleX(${f.toFixed(3)})`;b.parentNode.parentNode.classList.toggle('low',f<.3)}}});
+  D.slots.forEach((p,i)=>{if(p&&p.st==='slot'){const b=$('pt-'+i);if(b){const f=clamp(p.left/p.pat,0,1);b.style.transform=`scaleX(${f.toFixed(3)})`;b.parentNode.parentNode.classList.toggle('low',f<.3);
+    const z=p.betF&&$('bz-'+i);if(z)z.style.transform=`scaleX(${clamp((f-1+p.betF)/p.betF,0,1).toFixed(3)})`}}});
   const ts=Sim.ING.map(k=>D.tray[k]).join('');
   const tsg=ts+'|'+(D.trayN?0:D.streak);
   if(tsg!==sigTray){sigTray=tsg;$('dog').innerHTML=dogSvg(D.tray,lastAdd);lastAdd='';
